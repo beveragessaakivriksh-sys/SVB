@@ -12,6 +12,7 @@ import ThermalPreview from "@/components/ThermalPreview";
 import BillSummary from "@/components/BillSummary";
 import { cloneToTodayOrder } from "@/lib/cloneOrder";
 import { downloadCsv, buildGstZohoRows, GST_ZOHO_COLUMNS, buildNonGstRows, buildDistributorNonGstRows, NON_GST_COLUMNS, isGstExportBill, isNonGstExportBill } from "@/lib/exportUtils";
+import { gstBottleTotals } from "@/lib/orderTotals";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -134,6 +135,9 @@ export default function BillEntries() {
       return true;
     });
   }, [bills, specificDate, from, to, filterCustomer, showAll]);
+
+  // Bottle totals follow the same filters as the bills shown below.
+  const bottleTotals = useMemo(() => gstBottleTotals(filtered), [filtered]);
 
   const exportGst = () => {
     // GST CSV: GST customer bills only. Distributor bills go in the Non-GST
@@ -352,9 +356,23 @@ export default function BillEntries() {
         </div>
       </div>
 
-      <div className="mb-2 flex items-center gap-4 text-xs text-muted-foreground" aria-label="Row colours">
+      <div className="mb-2 flex flex-wrap items-center gap-4 text-xs text-muted-foreground" aria-label="Row colours">
         <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-sm border-l-4 border-l-green-500 bg-green-50" /> GST</span>
         <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-sm border-l-4 border-l-pink-400 bg-pink-50" /> Non-GST</span>
+      </div>
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-sm" aria-live="polite">
+        <span className="rounded-md border-l-4 border-l-green-500 bg-green-50 px-3 py-1.5">
+          Total GST bottles: <strong>{bottleTotals.gst.bottles.toLocaleString("en-IN")}</strong>
+          <span className="ml-1 text-xs text-muted-foreground">({bottleTotals.gst.orders} bill{bottleTotals.gst.orders === 1 ? "" : "s"})</span>
+        </span>
+        <span className="rounded-md border-l-4 border-l-pink-400 bg-pink-50 px-3 py-1.5">
+          Total Non-GST bottles: <strong>{bottleTotals.nonGst.bottles.toLocaleString("en-IN")}</strong>
+          <span className="ml-1 text-xs text-muted-foreground">({bottleTotals.nonGst.orders} bill{bottleTotals.nonGst.orders === 1 ? "" : "s"})</span>
+        </span>
+        <span className="rounded-md border border-primary/30 border-l-4 border-l-primary bg-primary/5 px-3 py-1.5 font-medium">
+          Grand total: <strong>{bottleTotals.all.bottles.toLocaleString("en-IN")}</strong> bottles
+          <span className="ml-1 text-xs font-normal text-muted-foreground">({bottleTotals.all.orders} bill{bottleTotals.all.orders === 1 ? "" : "s"})</span>
+        </span>
       </div>
       <div className="overflow-x-auto rounded-xl border border-primary/20">
         <table className="w-full text-sm">
