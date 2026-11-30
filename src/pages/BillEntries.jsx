@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { db } from "@/api/db";
 
 import PageShell from "@/components/PageShell";
+import HotelCombobox from "@/components/HotelCombobox";
 import { useCurrentUser } from "@/lib/useCurrentUser";
 import { todayISO, bottlesPerCrate, PAYMENT_MODES } from "@/lib/constants";
 import { itemBottles, balanceDue, sortCustomersAlpha } from "@/lib/billUtils";
@@ -346,13 +347,12 @@ export default function BillEntries() {
         <div><Label>To</Label><Input type="date" value={to} onChange={(e) => setTo(e.target.value)} disabled={!!specificDate} /></div>
         <div>
           <Label>Customer / Distributor</Label>
-          <Select value={filterCustomer} onValueChange={setFilterCustomer}>
-            <SelectTrigger><SelectValue placeholder="All customers & distributors" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All customers & distributors</SelectItem>
-              {partyOptions.map((p) => <SelectItem key={p.id} value={p.id}>{p.title}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <HotelCombobox
+            customers={partyOptions}
+            value={filterCustomer}
+            onChange={setFilterCustomer}
+            allLabel="All customers & distributors"
+          />
         </div>
       </div>
 
