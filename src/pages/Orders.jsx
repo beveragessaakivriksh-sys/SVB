@@ -14,6 +14,7 @@ import { distributorNameOf, isDistributorParty, partyDisplayName, partyName, res
 import { cloneToTodayOrder } from "@/lib/cloneOrder";
 import { buildOrdersSummaryPdf, printPdfDirect } from "@/lib/summaryPdf";
 import { findOrderBill, deleteOrderCascade } from "@/lib/deleteOrder";
+import { gstBottleTotals } from "@/lib/orderTotals";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -85,6 +86,9 @@ function OrderSection({ kind, orders, bills, deliveries, customersById, distribu
       (a, b) => (b.order_date || "").localeCompare(a.order_date || "") || (b.created_at || "").localeCompare(a.created_at || "")
     );
   }, [sectionOrders, specificDate, from, to, filterCustomer, partySelected]);
+
+  // GST / Non-GST bottle totals for the orders currently listed (follows the filters).
+  const bottleTotals = useMemo(() => gstBottleTotals(filtered), [filtered]);
 
   const toggleOrder = (id, e) => { e.stopPropagation(); setSelectedIds((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; }); };
   const toggleAll = () => setSelectedIds((p) => (p.size === filtered.length ? new Set() : new Set(filtered.map((o) => o.id))));
@@ -613,6 +617,20 @@ function OrderSection({ kind, orders, bills, deliveries, customersById, distribu
         </div>
       </div>
 
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-sm" aria-live="polite">
+        <span className="rounded-md border-l-4 border-l-green-500 bg-green-50 px-3 py-1.5">
+          Total GST bottles: <strong>{bottleTotals.gst.bottles.toLocaleString("en-IN")}</strong>
+          <span className="ml-1 text-xs text-muted-foreground">({bottleTotals.gst.orders} order{bottleTotals.gst.orders === 1 ? "" : "s"})</span>
+        </span>
+        <span className="rounded-md border-l-4 border-l-pink-400 bg-pink-50 px-3 py-1.5">
+          Total Non-GST bottles: <strong>{bottleTotals.nonGst.bottles.toLocaleString("en-IN")}</strong>
+          <span className="ml-1 text-xs text-muted-foreground">({bottleTotals.nonGst.orders} order{bottleTotals.nonGst.orders === 1 ? "" : "s"})</span>
+        </span>
+        <span className="rounded-md border border-primary/30 border-l-4 border-l-primary bg-primary/5 px-3 py-1.5 font-medium">
+          Grand total: <strong>{bottleTotals.all.bottles.toLocaleString("en-IN")}</strong> bottles
+          <span className="ml-1 text-xs font-normal text-muted-foreground">({bottleTotals.all.orders} order{bottleTotals.all.orders === 1 ? "" : "s"})</span>
+        </span>
+      </div>
       <div className="overflow-x-auto rounded-xl border border-primary/20">
         <table className="w-full text-sm">
           <thead className="bg-primary/5 text-left text-xs text-muted-foreground">

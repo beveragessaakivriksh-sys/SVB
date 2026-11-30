@@ -26,6 +26,18 @@ self.addEventListener("push", (event) => {
   );
 });
 
+// Background Sync cannot take a GPS fix (no geolocation in service workers),
+// but it can wake the PWA to flush the offline location queue when online.
+self.addEventListener("sync", (event) => {
+  if (event.tag === "svb-location-sync") {
+    event.waitUntil(
+      self.clients.matchAll({ type: "window" }).then((clients) => {
+        clients.forEach((client) => client.postMessage({ type: "svb-sync-locations" }));
+      })
+    );
+  }
+});
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   event.waitUntil(self.clients.matchAll({ type: "window" }).then((clients) => {

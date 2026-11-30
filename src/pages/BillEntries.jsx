@@ -20,6 +20,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Download, Printer, Copy, Pencil, FileDown, PackageCheck, ListChecks, Save, AlertTriangle, History } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 
+// Row colours in the bills list: GST bills green, Non-GST bills pink
+// (replaces the old "Type" column).
+const GST_ROW = "bg-green-50 hover:bg-green-100";
+const NON_GST_ROW = "bg-pink-50 hover:bg-pink-100";
+
 export default function BillEntries() {
   const user = useCurrentUser();
   const { toast } = useToast();
@@ -347,6 +352,10 @@ export default function BillEntries() {
         </div>
       </div>
 
+      <div className="mb-2 flex items-center gap-4 text-xs text-muted-foreground" aria-label="Row colours">
+        <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-sm border-l-4 border-l-green-500 bg-green-50" /> GST</span>
+        <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-sm border-l-4 border-l-pink-400 bg-pink-50" /> Non-GST</span>
+      </div>
       <div className="overflow-x-auto rounded-xl border border-primary/20">
         <table className="w-full text-sm">
           <thead className="bg-primary/5 text-left text-xs text-muted-foreground">
@@ -355,7 +364,6 @@ export default function BillEntries() {
               <th className="p-3">Invoice #</th>
               <th className="p-3">Date</th>
               <th className="p-3">Customer / Distributor</th>
-              <th className="p-3">Type</th>
               <th className="p-3 text-right">Total</th>
               <th className="p-3">Payment</th>
               <th className="p-3">Dispatch</th>
@@ -367,8 +375,9 @@ export default function BillEntries() {
             {filtered.map((b) => {
               const mod = modifiedBy(b);
               return (
-                <tr key={b.id} className="cursor-pointer border-t border-primary/15 hover:bg-primary/5" onClick={() => { setSelected(b); setShowThermal(b.delivery_status === "delivered"); setEditReturns({ returned_crates: b.returned_crates || 0, damaged_bottles: b.damaged_bottles || 0 }); setEditPayment({ payment_status: b.payment_status || "pending", payment_mode: b.payment_mode || "", paid_amount: b.paid_amount || 0 }); }}>
-                  <td className="p-3" onClick={(e) => e.stopPropagation()}>
+                <tr key={b.id} title={b.has_gst ? "GST bill" : "Non-GST bill"} className={`cursor-pointer border-t border-primary/15 ${b.has_gst ? GST_ROW : NON_GST_ROW}`} onClick={() => { setSelected(b); setShowThermal(b.delivery_status === "delivered"); setEditReturns({ returned_crates: b.returned_crates || 0, damaged_bottles: b.damaged_bottles || 0 }); setEditPayment({ payment_status: b.payment_status || "pending", payment_mode: b.payment_mode || "", paid_amount: b.paid_amount || 0 }); }}>
+                  <td className={`p-3 border-l-4 ${b.has_gst ? "border-l-green-500" : "border-l-pink-400"}`} onClick={(e) => e.stopPropagation()}>
+                    <span className="sr-only">{b.has_gst ? "GST bill" : "Non-GST bill"}</span>
                     <input type="checkbox" checked={selectedIds.has(b.id)} onChange={(e) => toggleBill(b.id, e)} className="h-4 w-4 cursor-pointer" />
                   </td>
                   <td className="p-3 font-medium text-primary">{b.invoice_number}</td>
@@ -377,7 +386,6 @@ export default function BillEntries() {
                     {entryLabel(b)}
                     {isDistributorParty(b) && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">Distributor</span>}
                   </td>
-                  <td className="p-3"><span className={b.has_gst ? "text-primary" : "text-muted-foreground"}>{b.has_gst ? "GST" : "Non-GST"}</span></td>
                   <td className="p-3 text-right">₹ {(b.total || 0).toFixed(2)}</td>
                   <td className="p-3 capitalize">{b.payment_status}</td>
                   <td className="p-3">
@@ -397,7 +405,7 @@ export default function BillEntries() {
                 </tr>
               );
             })}
-            {filtered.length === 0 && <tr><td colSpan={10} className="p-6 text-center text-muted-foreground">No bills in this range</td></tr>}
+            {filtered.length === 0 && <tr><td colSpan={9} className="p-6 text-center text-muted-foreground">No bills in this range</td></tr>}
           </tbody>
         </table>
       </div>
