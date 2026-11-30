@@ -125,17 +125,23 @@ export default function BillEntries() {
   }, [bills, selected]);
   const pendingTotal = pendingForCustomer.reduce((s, b) => s + balanceDue(b), 0);
 
+  const partySelected = filterCustomer !== "all";
   const filtered = useMemo(() => {
+    // Picking a customer/distributor/hotel shows ALL of its bills, every date
+    // (same behaviour as the Orders tab). The date range applies only when no
+    // party is selected, unless "Show All" is on.
     if (showAll) {
       return [...bills].sort((a, b) => String(b.created_date || "").localeCompare(String(a.created_date || "")));
     }
     return bills.filter((b) => {
+      if (partySelected) {
+        return b.customer_id === filterCustomer || b.distributor_id === filterCustomer || b.distributor_hotel_id === filterCustomer;
+      }
       if (specificDate) { if (b.invoice_date !== specificDate) return false; }
       else { if (b.invoice_date < from || b.invoice_date > to) return false; }
-      if (filterCustomer !== "all" && b.customer_id !== filterCustomer && b.distributor_id !== filterCustomer && b.distributor_hotel_id !== filterCustomer) return false;
       return true;
     });
-  }, [bills, specificDate, from, to, filterCustomer, showAll]);
+  }, [bills, specificDate, from, to, filterCustomer, partySelected, showAll]);
 
   // Bottle totals follow the same filters as the bills shown below.
   const bottleTotals = useMemo(() => gstBottleTotals(filtered), [filtered]);
@@ -340,11 +346,11 @@ export default function BillEntries() {
       <div className="mb-4 grid gap-3 rounded-xl border border-primary/20 bg-white p-4 sm:grid-cols-4">
         <div>
           <Label>Specific Date</Label>
-          <Input type="date" value={specificDate} onChange={(e) => setSpecificDate(e.target.value)} />
+          <Input type="date" value={specificDate} onChange={(e) => setSpecificDate(e.target.value)} disabled={partySelected} />
           <p className="mt-1 text-[10px] text-muted-foreground">Leave empty to use range</p>
         </div>
-        <div><Label>From</Label><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} disabled={!!specificDate} /></div>
-        <div><Label>To</Label><Input type="date" value={to} onChange={(e) => setTo(e.target.value)} disabled={!!specificDate} /></div>
+        <div><Label>From</Label><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} disabled={!!specificDate || partySelected} /></div>
+        <div><Label>To</Label><Input type="date" value={to} onChange={(e) => setTo(e.target.value)} disabled={!!specificDate || partySelected} /></div>
         <div>
           <Label>Customer / Distributor</Label>
           <HotelCombobox
@@ -353,6 +359,7 @@ export default function BillEntries() {
             onChange={setFilterCustomer}
             allLabel="All customers & distributors"
           />
+          {partySelected && <p className="mt-1 text-[10px] text-muted-foreground">Showing all bills for this party. Choose “All customers &amp; distributors” to filter by date.</p>}
         </div>
       </div>
 
