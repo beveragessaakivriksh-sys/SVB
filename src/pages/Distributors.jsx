@@ -5,6 +5,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import PageShell from "@/components/PageShell";
 import DistributorHotels from "@/components/DistributorHotels";
 import { priceKey } from "@/lib/constants";
+import { defaultDistributorPrefix } from "@/lib/invoiceSeries";
 import { sortPartiesAlpha, distributorClosingStock } from "@/lib/partyUtils";
 import { useProducts } from "@/lib/useProducts";
 import { Button } from "@/components/ui/button";
@@ -52,7 +53,19 @@ export default function Distributors() {
     if (!editing.distributor_name) return toast({ variant: "destructive", title: "Name required" });
     try {
       if (editing.id) await db.entities.Distributor.update(editing.id, editing);
-      else await db.entities.Distributor.create(editing);
+      else {
+        // New distributors need a unique invoice series; the DB default is
+        // the same "DST-" prefix for everyone and would reuse invoice numbers.
+        const prefix = editing.invoice_prefix && editing.invoice_prefix !== "DST-"
+          ? editing.invoice_prefix
+          : defaultDistributorPrefix(editing.distributor_name);
+        await db.entities.Distributor.create({
+          ...editing,
+          invoice_prefix: prefix,
+          invoice_next_number: Number(editing.invoice_next_number) || 1001,
+          invoice_padding: Number(editing.invoice_padding) || 4,
+        });
+      }
       toast({ title: "Distributor saved" });
       setEditing(null);
       load();

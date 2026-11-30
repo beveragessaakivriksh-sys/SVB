@@ -61,6 +61,55 @@ export function defaultDistributorPrefix(name = "") {
   return `${initials || "DIST"}-`;
 }
 
+// Find a distributor by name (case-insensitive) or create it, and make sure it
+// owns a unique invoice series. Called when a distributor is identified at
+// Sign Up, when an admin links a distributor account, and when a distributor
+// order is placed.
+export async function ensureDistributorInvoiceSeries(distributorOrName) {
+  let distributor = typeof distributorOrName === "string" ? null : distributorOrName;
+  const name = typeof distributorOrName === "string"
+    ? distributorOrName.trim()
+    : (distributor?.distributor_name || distributor?.display_name || "").trim();
+
+  if (!distributor && name) {
+    const existing = await db.entities.Distributor.list();
+    distributor = existing.find(
+      (d) => (d.distributor_name || d.display_name || "").trim().toLowerCase() === name.toLowerCase()
+    );
+  }
+  if (!distributor && name) {
+    distributor = await db.entities.Distributor.create({
+      distributor_name: name,
+      display_name: name,
+    });
+  }
+  if (!distributor) return null;
+
+  const prefix = distributor.invoice_prefix && distributor.invoice_prefix !== "DST-"
+    ? distributor.invoice_prefix
+    : defaultDistributorPrefix(distributor.distributor_name || distributor.display_name || name);
+  const nextNumber = Number(distributor.invoice_next_number) || 1001;
+  const padding = Number(distributor.invoice_padding) || 4;
+
+  if (
+    distributor.invoice_prefix !== prefix ||
+    Number(distributor.invoice_next_number) !== nextNumber ||
+    Number(distributor.invoice_padding) !== padding
+  ) {
+    try {
+      distributor = await db.entities.Distributor.update(distributor.id, {
+        invoice_prefix: prefix,
+        invoice_next_number: nextNumber,
+        invoice_padding: padding,
+      });
+    } catch {
+      // Best effort: nextDistributorInvoiceNumber() also derives the prefix
+      // at dispatch time, so a failed write here does not block invoicing.
+    }
+  }
+  return distributor;
+}
+
 // Generates the next DISTRIBUTOR invoice number.
 //
 // Every distributor owns its own prefix + counter (fields on the distributor
@@ -70,7 +119,12 @@ export function defaultDistributorPrefix(name = "") {
 // the JS fallback keeps the app working if that migration has not been run.
 export async function nextDistributorInvoiceNumber(distributor) {
   if (distributor?.id) {
-    const prefix = distributor.invoice_prefix || defaultDistributorPrefix(distributor.distributor_name || distributor.display_name);
+    // The database default "DST-" is shared by every distributor. Treat it as
+    // unset so older distributor rows still get a unique, name-based series.
+    const storedPrefix = distributor.invoice_prefix;
+    const prefix = storedPrefix && storedPrefix !== "DST-"
+      ? storedPrefix
+      : defaultDistributorPrefix(distributor.distributor_name || distributor.display_name);
     const next = Number(distributor.invoice_next_number) || 1001;
     const padding = Number(distributor.invoice_padding) || 4;
     const seriesName = distributor.series_name || `${prefix}Distributor Series`;

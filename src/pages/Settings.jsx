@@ -6,7 +6,7 @@ import { useNavigate } from "react-router-dom";
 import PageShell from "@/components/PageShell";
 import { CATEGORIES, FLAVOURS } from "@/lib/constants";
 import { padNumber } from "@/lib/billUtils";
-import { DEFAULT_SERIES, defaultDistributorPrefix } from "@/lib/invoiceSeries";
+import { DEFAULT_SERIES, defaultDistributorPrefix, ensureDistributorInvoiceSeries } from "@/lib/invoiceSeries";
 import { sortPartiesAlpha } from "@/lib/partyUtils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -55,7 +55,9 @@ export default function Settings() {
     }])));
     // One independent invoice series per distributor.
     setDistSeriesDrafts(Object.fromEntries(sortedDistributors.map((d) => [d.id, {
-      prefix: d.invoice_prefix || defaultDistributorPrefix(d.distributor_name || d.display_name),
+      prefix: (d.invoice_prefix && d.invoice_prefix !== "DST-")
+        ? d.invoice_prefix
+        : defaultDistributorPrefix(d.distributor_name || d.display_name),
       next_number: Number(d.invoice_next_number) || 1001,
       padding: Number(d.invoice_padding) ?? 4,
     }])));
@@ -110,7 +112,16 @@ export default function Settings() {
       return toast({ variant: "destructive", title: "Distributor already exists" });
     }
     try {
-      await db.entities.Distributor.create({ distributor_name: name, display_name: name });
+      // Give every distributor its own invoice series from the moment it is
+      // created. Leaving invoice_prefix unset would make all distributors
+      // share the database default "DST-"/1001 and produce duplicate numbers.
+      await db.entities.Distributor.create({
+        distributor_name: name,
+        display_name: name,
+        invoice_prefix: defaultDistributorPrefix(name),
+        invoice_next_number: 1001,
+        invoice_padding: 4,
+      });
       toast({ title: "Distributor added", description: name });
       setNewDistName("");
       load();
@@ -201,6 +212,11 @@ export default function Settings() {
   // see only that distributor's incoming orders / order section.
   const assignDistributorAccount = async (profile, distributorId) => {
     try {
+      if (distributorId) {
+        // Identify the distributor and make sure its invoice series exists.
+        const selected = distributors.find((d) => d.id === distributorId);
+        await ensureDistributorInvoiceSeries(selected || distributorId);
+      }
       await db.entities.User.update(profile.id, { distributor_id: distributorId || null });
       toast({ title: distributorId ? "Distributor access assigned" : "Distributor access removed", description: profile.email || "" });
       load();

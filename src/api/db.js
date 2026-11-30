@@ -147,11 +147,16 @@ const auth = {
   // "distributor") is carried in signup metadata and applied by the
   // `handle_new_user` trigger (see 004_admin_signup_no_approval.sql and
   // 011_distributor_access_and_notifications.sql).
-  async register({ email, password, role }) {
+  async register({ email, password, role, distributorName }) {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: role ? { role } : undefined },
+      options: {
+        data: {
+          ...(role ? { role } : {}),
+          ...(distributorName ? { distributor_name: distributorName } : {}),
+        },
+      },
     });
     if (error) throw error;
     return data;

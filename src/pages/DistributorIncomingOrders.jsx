@@ -7,7 +7,7 @@ import { Stepper } from "@/components/Stepper";
 import { useCurrentUser } from "@/lib/useCurrentUser";
 import { todayISO } from "@/lib/constants";
 import { buildItemsFromProductList, computeBillTotals, getProductPrice, itemBottles, itemAmount } from "@/lib/billUtils";
-import { nextInternalNumber } from "@/lib/invoiceSeries";
+import { ensureDistributorInvoiceSeries, nextInternalNumber } from "@/lib/invoiceSeries";
 import { partyDisplayName, partyName, sortPartiesAlpha, withDistributorLabel } from "@/lib/partyUtils";
 import { useProducts } from "@/lib/useProducts";
 import { Button } from "@/components/ui/button";
@@ -96,6 +96,9 @@ export default function DistributorIncomingOrders() {
     try {
       // Internal order number now; the distributor invoice number is taken
       // when the order is dispatched from the Orders tab.
+      // Make sure this distributor has its own invoice series before the
+      // order can ever be dispatched into a bill.
+      await ensureDistributorInvoiceSeries(distributor);
       const { number: internalNumber } = await nextInternalNumber();
       const itemsWithAmount = activeItems.map((it) => ({
         ...it,

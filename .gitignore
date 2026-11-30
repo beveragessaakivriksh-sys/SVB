@@ -31,3 +31,6 @@ coverage
 .env
 .vite
 
+
+.vercel
+.env*
